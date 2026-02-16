@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flag Merger</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Work+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Work Sans', sans-serif;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            background: linear-gradient(135deg, #1a2332 0%, #0f1923 100%);
+            overflow: hidden;
+        }
+        
+        /* Header */
+        header {
+            background: rgba(26, 35, 50, 0.95);
+            padding: 1.5rem 2rem;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            border-bottom: 3px solid #ff6b35;
+            z-index: 1000;
+        }
+
+        .header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 2rem;
+            flex-wrap: wrap;
+        }
+
+        h1 {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 2rem;
+            letter-spacing: 0.15em;
+            color: #ff6b35;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        /* Control Panel */
+        #controls {
+            display: flex;
+            gap: 1.5rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        button.primary {
+            font-family: 'Bebas Neue', sans-serif;
+            background-color: #ff6b35;
+            color: #1a2332;
+            border: none;
+            padding: 0.8rem 2rem;
+            font-size: 1.4rem;
+            letter-spacing: 0.08em;
+            cursor: pointer;
+            border-radius: 4px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(255, 107, 53, 0.3);
+        }
+        
+        button.primary:hover {
+            background-color: #ff8555;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(255, 107, 53, 0.4);
+        }
+
+        button.primary:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 8px rgba(255, 107, 53, 0.3);
+        }
+
+        /* Country Cards */
+        .countries-container {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .country-card {
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            padding: 0.7rem 1.2rem;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            min-width: 200px;
+            transition: all 0.3s ease;
+        }
+
+        .country-card:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        .swatch {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: inline-block;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+
+        .country-name {
+            font-weight: 600;
+            font-size: 1.1rem;
+            color: #e8dcc4;
+            letter-spacing: 0.02em;
+        }
+
+        .country-label {
+            font-size: 0.75rem;
+            color: rgba(232, 220, 196, 0.6);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            font-weight: 600;
+        }
+
+        /* Map Container */
+        #map {
+            flex-grow: 1;
+            width: 100%;
+            background: #aadaff;
+            position: relative;
+        }
+
+        /* Loading State */
+        .loading {
+            opacity: 0.5;
+            pointer-events: none;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 1.5rem;
+            }
+            
+            .header-content {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            #controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            button.primary {
+                width: 100%;
+            }
+
+            .countries-container {
+                flex-direction: column;
+            }
+
+            .country-card {
+                width: 100%;
+            }
+        }
+
+        /* Leaflet popup customization */
+        .leaflet-popup-content-wrapper {
+            background: rgba(26, 35, 50, 0.95);
+            color: #e8dcc4;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        }
+
+        .leaflet-popup-tip {
+            background: rgba(26, 35, 50, 0.95);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-content">
+            <h1>Pick 2 Random Countries</h1>
+            
+            <div id="controls">
+                <button class="primary" onclick="selectCountries()">🎲 Select Countries</button>
+                
+                <div class="countries-container">
+                    <div class="country-card">
+                        <span class="swatch" style="background: #ff6b35;"></span>
+                        <div>
+                            <div class="country-label">Country 1</div>
+                            <span id="name1" class="country-name">—</span>
+                        </div>
+                    </div>
+
+                    <div class="country-card">
+                        <span class="swatch" style="background: #f7b801;"></span>
+                        <div>
+                            <div class="country-label">Country 2</div>
+                            <span id="name2" class="country-name">—</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        // Initialize Map
+        const map = L.map('map').setView([20, 0], 2);
+
+        // Add Base Layer
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+            subdomains: 'abcd',
+            maxZoom: 19
+        }).addTo(map);
+
+        let geojsonLayer;
+        let countriesData = [];
+        let selectedLayers = [];
+
+        // Load GeoJSON Data
+        fetch('https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json')
+            .then(response => response.json())
+            .then(data => {
+                countriesData = data.features;
+                
+                // Add the GeoJSON layer
+                geojsonLayer = L.geoJSON(data, {
+                    style: defaultStyle,
+                    onEachFeature: function(feature, layer) {
+                        // Add click interaction
+                        layer.on('click', function() {
+                            layer.bindPopup(`<strong>${feature.properties.name}</strong>`).openPopup();
+                        });
+                    }
+                }).addTo(map);
+
+                console.log(`Loaded ${countriesData.length} countries`);
+            })
+            .catch(error => {
+                console.error('Error loading country data:', error);
+                alert('Failed to load map data. Please refresh the page.');
+            });
+
+        // Default Style
+        function defaultStyle(feature) {
+            return {
+                fillColor: '#bdc3c7',
+                weight: 1,
+                opacity: 1,
+                color: 'white',
+                dashArray: '3',
+                fillOpacity: 0.7
+            };
+        }
+
+        // Highlight Styles
+        function highlightStyle1(feature) {
+            return {
+                fillColor: '#ff6b35',
+                weight: 3,
+                opacity: 1,
+                color: '#c44d24',
+                fillOpacity: 0.85
+            };
+        }
+
+        function highlightStyle2(feature) {
+            return {
+                fillColor: '#f7b801',
+                weight: 3,
+                opacity: 1,
+                color: '#c99201',
+                fillOpacity: 0.85
+            };
+        }
+
+        // Selection Logic
+        function selectCountries() {
+            if (countriesData.length === 0) {
+                alert("Map data is still loading. Please wait a moment and try again.");
+                return;
+            }
+
+            // Reset previous selection
+            if (geojsonLayer) {
+                geojsonLayer.resetStyle();
+            }
+            selectedLayers = [];
+
+            // Pick 2 random distinct countries
+            let idx1 = Math.floor(Math.random() * countriesData.length);
+            let idx2 = Math.floor(Math.random() * countriesData.length);
+            
+            // Ensure different countries
+            while (idx1 === idx2) {
+                idx2 = Math.floor(Math.random() * countriesData.length);
+            }
+
+            const country1 = countriesData[idx1];
+            const country2 = countriesData[idx2];
+
+            console.log('Selected:', country1.properties.name, 'and', country2.properties.name);
+
+            // Highlight selected countries
+            geojsonLayer.eachLayer(function(layer) {
+                if (layer.feature.id === country1.id) {
+                    layer.setStyle(highlightStyle1());
+                    selectedLayers.push(layer);
+                } else if (layer.feature.id === country2.id) {
+                    layer.setStyle(highlightStyle2());
+                    selectedLayers.push(layer);
+                }
+            });
+
+            // Update UI with country names
+            document.getElementById('name1').innerText = country1.properties.name;
+            document.getElementById('name2').innerText = country2.properties.name;
+
+            // Zoom to show both countries
+            if (selectedLayers.length === 2) {
+                const group = new L.featureGroup(selectedLayers);
+                map.fitBounds(group.getBounds(), { 
+                    padding: [50, 50], 
+                    maxZoom: 5,
+                    animate: true,
+                    duration: 1
+                });
+            }
+        }
+    </script>
+</body>
+</html>
