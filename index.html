@@ -36,7 +36,7 @@
         }
 
         .header-content {
-            max-width: 1400px;
+            max-width: 1600px;
             margin: 0 auto;
             display: flex;
             align-items: center;
@@ -59,6 +59,43 @@
             gap: 1.5rem;
             align-items: center;
             flex-wrap: wrap;
+        }
+
+        .control-group {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        label {
+            color: #e8dcc4;
+            font-weight: 600;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        select {
+            font-family: 'Work Sans', sans-serif;
+            background: rgba(255, 255, 255, 0.1);
+            color: #e8dcc4;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            padding: 0.6rem 1rem;
+            font-size: 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        select:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        select option {
+            background: #1a2332;
+            color: #e8dcc4;
         }
 
         button.primary {
@@ -103,8 +140,20 @@
             display: flex;
             align-items: center;
             gap: 0.8rem;
-            min-width: 200px;
+            min-width: 180px;
             transition: all 0.3s ease;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
 
         .country-card:hover {
@@ -119,6 +168,7 @@
             display: inline-block;
             border: 2px solid rgba(255, 255, 255, 0.3);
             box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            flex-shrink: 0;
         }
 
         .country-name {
@@ -166,6 +216,11 @@
                 align-items: stretch;
             }
 
+            .control-group {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
             button.primary {
                 width: 100%;
             }
@@ -196,27 +251,26 @@
 
     <header>
         <div class="header-content">
-            <h1>Pick 2 Random Countries</h1>
+            <h1>Pick Random Countries</h1>
             
             <div id="controls">
+                <div class="control-group">
+                    <label for="countryCount">Number of Countries:</label>
+                    <select id="countryCount">
+                        <option value="2" selected>2</option>
+                        <option value="3">3</option>
+                        <option value="4">4</option>
+                        <option value="5">5</option>
+                        <option value="6">6</option>
+                        <option value="7">7</option>
+                        <option value="8">8</option>
+                    </select>
+                </div>
+                
                 <button class="primary" onclick="selectCountries()">🎲 Select Countries</button>
                 
-                <div class="countries-container">
-                    <div class="country-card">
-                        <span class="swatch" style="background: #ff6b35;"></span>
-                        <div>
-                            <div class="country-label">Country 1</div>
-                            <span id="name1" class="country-name">—</span>
-                        </div>
-                    </div>
-
-                    <div class="country-card">
-                        <span class="swatch" style="background: #f7b801;"></span>
-                        <div>
-                            <div class="country-label">Country 2</div>
-                            <span id="name2" class="country-name">—</span>
-                        </div>
-                    </div>
+                <div class="countries-container" id="countriesContainer">
+                    <!-- Cards will be dynamically generated -->
                 </div>
             </div>
         </div>
@@ -227,6 +281,18 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     
     <script>
+        // Color palette for different countries
+        const colorPalette = [
+            '#ff6b35', // Orange
+            '#f7b801', // Yellow
+            '#e74c3c', // Red
+            '#3498db', // Blue
+            '#2ecc71', // Green
+            '#9b59b6', // Purple
+            '#e67e22', // Dark Orange
+            '#1abc9c', // Teal
+        ];
+
         // Initialize Map
         const map = L.map('map').setView([20, 0], 2);
 
@@ -277,26 +343,56 @@
             };
         }
 
-        // Highlight Styles
-        function highlightStyle1(feature) {
+        // Generate highlight style for a given color
+        function getHighlightStyle(color) {
             return {
-                fillColor: '#ff6b35',
+                fillColor: color,
                 weight: 3,
                 opacity: 1,
-                color: '#c44d24',
+                color: adjustBrightness(color, -20),
                 fillOpacity: 0.85
             };
         }
 
-        function highlightStyle2(feature) {
-            return {
-                fillColor: '#f7b801',
-                weight: 3,
-                opacity: 1,
-                color: '#c99201',
-                fillOpacity: 0.85
-            };
+        // Helper function to adjust color brightness
+        function adjustBrightness(color, percent) {
+            const num = parseInt(color.replace("#",""), 16);
+            const amt = Math.round(2.55 * percent);
+            const R = (num >> 16) + amt;
+            const G = (num >> 8 & 0x00FF) + amt;
+            const B = (num & 0x0000FF) + amt;
+            return "#" + (0x1000000 + (R<255?R<1?0:R:255)*0x10000 + 
+                   (G<255?G<1?0:G:255)*0x100 + 
+                   (B<255?B<1?0:B:255)).toString(16).slice(1);
         }
+
+        // Generate country cards
+        function generateCountryCards(count) {
+            const container = document.getElementById('countriesContainer');
+            container.innerHTML = '';
+            
+            for (let i = 0; i < count; i++) {
+                const card = document.createElement('div');
+                card.className = 'country-card';
+                card.innerHTML = `
+                    <span class="swatch" style="background: ${colorPalette[i]};"></span>
+                    <div>
+                        <div class="country-label">Country ${i + 1}</div>
+                        <span id="name${i}" class="country-name">—</span>
+                    </div>
+                `;
+                container.appendChild(card);
+            }
+        }
+
+        // Initialize with default 2 cards
+        generateCountryCards(2);
+
+        // Update cards when selection changes
+        document.getElementById('countryCount').addEventListener('change', function() {
+            const count = parseInt(this.value);
+            generateCountryCards(count);
+        });
 
         // Selection Logic
         function selectCountries() {
@@ -305,43 +401,42 @@
                 return;
             }
 
+            const count = parseInt(document.getElementById('countryCount').value);
+
             // Reset previous selection
             if (geojsonLayer) {
                 geojsonLayer.resetStyle();
             }
             selectedLayers = [];
 
-            // Pick 2 random distinct countries
-            let idx1 = Math.floor(Math.random() * countriesData.length);
-            let idx2 = Math.floor(Math.random() * countriesData.length);
-            
-            // Ensure different countries
-            while (idx1 === idx2) {
-                idx2 = Math.floor(Math.random() * countriesData.length);
+            // Pick N random distinct countries
+            const selectedIndices = [];
+            while (selectedIndices.length < count) {
+                const idx = Math.floor(Math.random() * countriesData.length);
+                if (!selectedIndices.includes(idx)) {
+                    selectedIndices.push(idx);
+                }
             }
 
-            const country1 = countriesData[idx1];
-            const country2 = countriesData[idx2];
+            const selectedCountries = selectedIndices.map(idx => countriesData[idx]);
 
-            console.log('Selected:', country1.properties.name, 'and', country2.properties.name);
+            console.log('Selected:', selectedCountries.map(c => c.properties.name).join(', '));
 
             // Highlight selected countries
-            geojsonLayer.eachLayer(function(layer) {
-                if (layer.feature.id === country1.id) {
-                    layer.setStyle(highlightStyle1());
-                    selectedLayers.push(layer);
-                } else if (layer.feature.id === country2.id) {
-                    layer.setStyle(highlightStyle2());
-                    selectedLayers.push(layer);
-                }
+            selectedCountries.forEach((country, index) => {
+                geojsonLayer.eachLayer(function(layer) {
+                    if (layer.feature.id === country.id) {
+                        layer.setStyle(getHighlightStyle(colorPalette[index]));
+                        selectedLayers.push(layer);
+                    }
+                });
+
+                // Update UI with country names
+                document.getElementById(`name${index}`).innerText = country.properties.name;
             });
 
-            // Update UI with country names
-            document.getElementById('name1').innerText = country1.properties.name;
-            document.getElementById('name2').innerText = country2.properties.name;
-
-            // Zoom to show both countries
-            if (selectedLayers.length === 2) {
+            // Zoom to show all selected countries
+            if (selectedLayers.length > 0) {
                 const group = new L.featureGroup(selectedLayers);
                 map.fitBounds(group.getBounds(), { 
                     padding: [50, 50], 
